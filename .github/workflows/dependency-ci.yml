@@ -23,7 +23,8 @@ jobs:
           persist-credentials: false
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
+          # The locked Symfony 8.1 packages require PHP >= 8.4.1.
+          php-version: '8.4'
           extensions: mbstring, intl, pdo_sqlite, gd, zip
           coverage: none
       - uses: actions/setup-node@v4
