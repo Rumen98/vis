@@ -1,0 +1,53 @@
+name: Dependency verification
+on:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 6 * * *'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: sqlite
+      DB_DATABASE: ':memory:'
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          # The locked Symfony 8.1 packages require PHP >= 8.4.1.
+          php-version: '8.4'
+          extensions: mbstring, intl, pdo_sqlite, gd, zip
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Validate manifest
+        run: composer validate --strict
+      - name: Install locked PHP dependencies
+        run: composer install --no-interaction --prefer-dist
+      - name: Install locked frontend dependencies
+        run: npm ci
+      - name: Prepare isolated test configuration
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+      - name: Frontend build
+        run: npm run build
+      - name: PHP tests
+        run: php artisan test
+      - name: PHP security audit
+        if: always()
+        run: composer audit --locked --no-interaction
+      - name: npm security audit
+        if: always()
+        run: npm audit --audit-level=high
